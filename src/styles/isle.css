@@ -1,0 +1,118 @@
+/* The island's chrome: isle23's interface (its index.html), over this engine.
+   Controls keep to the edges and corners, clear of the middle of the view, and inside the screen's safe area
+   (notches, rounded corners) when the page is full screen. The always-visible ones carry no backdrop blur:
+   blurring the canvas behind them cost the compositor a pass over a moving picture every frame. */
+:root {
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+}
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a1622; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e8f2f8; }
+#app { position: fixed; inset: 0; }
+#app, #app canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+
+#loader { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: radial-gradient(120% 100% at 50% 20%, #14324a 0%, #0a1622 70%); text-align: center; padding: 24px; transition: opacity 0.5s ease; }
+#loader.gone { opacity: 0; pointer-events: none; }
+#loader.veil { background: rgba(8, 18, 28, 0.72); }
+#loader .brand { font-size: 30px; font-weight: 700; letter-spacing: 0.28em; text-indent: 0.28em; }
+#loader .tag { font-size: 13px; color: #9fc3d8; letter-spacing: 0.08em; }
+#loader-text { font-size: 13px; color: #cfe6f2; max-width: 520px; line-height: 1.55; min-height: 1.55em; }
+#loader .bar { width: min(260px, 60vw); height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+#loader .bar i { display: block; height: 100%; background: #57a8d8; border-radius: 3px; transition: width 0.25s ease; }
+#loader .err { max-width: 560px; font-size: 13px; line-height: 1.55; color: #ffd0c4; }
+#loader .err button { margin-top: 14px; padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(160, 200, 225, 0.38); background: rgba(46, 127, 184, 0.9); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* round menu button top-left, HUD hidden by default */
+#menu-btn { position: fixed; top: calc(12px + var(--st)); left: calc(12px + var(--sl)); z-index: 55; width: 42px; height: 42px; border-radius: 50%;
+  background: rgba(8, 18, 28, 0.56); color: #e8f2f8; border: 1px solid rgba(160, 200, 225, 0.3);
+  font-size: 19px; line-height: 1; cursor: pointer; padding: 0; }
+#fps-counter { position: fixed; top: calc(16px + var(--st)); left: calc(64px + var(--sl)); z-index: 55;
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 999px;
+  background: rgba(8, 18, 28, 0.56); border: 1px solid rgba(160, 200, 225, 0.3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums; color: #e8f2f8; pointer-events: none; user-select: none; }
+#fps-counter .fps-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; flex-shrink: 0; }
+#fps-counter.warn .fps-dot { background: #fbbf24; }
+#fps-counter.low .fps-dot { background: #f87171; }
+#hud { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+#hud button { pointer-events: auto; }
+.hud-top { position: absolute; top: calc(12px + var(--st)); left: 50%; transform: translateX(-50%); }
+.hud-modes { display: flex; gap: 6px; background: rgba(8, 18, 28, 0.62); border: 1px solid rgba(160, 200, 225, 0.22);
+  border-radius: 999px; padding: 5px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.hud-modes button { background: transparent; color: #dceef8; border: 0; border-radius: 999px; padding: 7px 18px;
+  font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.hud-modes button.on { background: #2e7fb8; color: #fff; }
+.hud-side { position: absolute; top: calc(66px + var(--st)); left: calc(12px + var(--sl)); width: 232px; max-height: calc(100vh - 84px - var(--st)); max-height: calc(100dvh - 84px - var(--st)); overflow-y: auto;
+  background: rgba(8, 18, 28, 0.62);
+  border: 1px solid rgba(160, 200, 225, 0.22); border-radius: 14px; padding: 10px 12px; pointer-events: auto;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); overscroll-behavior: contain; }
+.hud-group-label { font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #8fb8cf; margin-bottom: 5px; }
+.hud-side .hud-group-label:not(:first-child) { margin-top: 13px; }
+.hud-quality, .hud-presets, .hud-speed { display: flex; gap: 5px; }
+.hud-quality button, .hud-presets button, .hud-speed button { flex: 1; background: rgba(255,255,255,0.07); color: #dceef8; border: 1px solid rgba(160,200,225,0.18);
+  border-radius: 8px; padding: 6px 2px; font-size: 12px; cursor: pointer; }
+.hud-quality button.on, .hud-presets button.on, .hud-speed button.on { background: #2e7fb8; border-color: #57a8d8; color: #fff; }
+.hud-presets button, .hud-speed button, .hud-quality button { font-size: 11px; padding: 6px 1px; }
+.hud-speed { margin-top: 5px; }
+.hud-wide-btn { width: 100%; margin-top: 5px; background: rgba(255,255,255,0.07); color: #dceef8; border: 1px solid rgba(160,200,225,0.18);
+  border-radius: 8px; padding: 7px 2px; font-size: 12px; cursor: pointer; }
+.hud-wide-btn.on { background: #2e7fb8; border-color: #57a8d8; color: #fff; }
+.hud-slider { margin: 6px 0 2px; }
+.hud-slider label { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; color: #cfe6f2; margin-bottom: 1px; }
+.hud-slider .hud-val { color: #8fb8cf; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.hud-slider input[type="range"] { width: 100%; height: 26px; margin: 0; padding: 0; background: transparent; accent-color: #2e7fb8; cursor: pointer; pointer-events: auto; }
+.hud-note { font-size: 11px; color: #a8d4ef; margin-top: 5px; }
+.hud-note:empty { display: none; }
+.hud-hint { font-size: 11px; color: #87a9bd; line-height: 1.55; margin-top: 10px; }
+
+#hud-prompt { position: fixed; right: calc(16px + var(--sr)); bottom: calc(108px + var(--sb)); z-index: 45; max-width: 46vw;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: rgba(8, 18, 28, 0.6); color: #eaf6ff; border: 1px solid rgba(160, 200, 225, 0.38); border-radius: 999px;
+  padding: 7px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+#hud-prompt.alert { background: rgba(184, 72, 46, 0.86); border-color: rgba(255, 190, 170, 0.6); }
+#hud-gauge { position: fixed; left: 50%; top: calc(12px + var(--st)); transform: translateX(-50%); z-index: 45; display: flex; align-items: baseline; gap: 5px;
+  background: rgba(8, 18, 28, 0.5); border: 1px solid rgba(160, 200, 225, 0.22); border-radius: 999px; padding: 5px 13px; pointer-events: none; }
+#hud-gauge strong { font-size: 15.5px; font-variant-numeric: tabular-nums; }
+body.hud-open #hud-gauge { top: calc(62px + var(--st)); }
+body.hud-open .isle-toast { top: 108px; }
+#hud-gauge small { font-size: 11px; color: #9fc3d8; }
+.hud-thr { position: relative; display: inline-block; width: 60px; height: 6px; border-radius: 4px; background: rgba(255,255,255,0.14); margin-left: 8px; align-self: center; overflow: hidden; }
+.hud-thr i { position: absolute; top: 0; height: 100%; background: #57a8d8; }
+.hud-thr::after { content: ""; position: absolute; left: 50%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.5); }
+
+/* play controls — never hidden with the HUD */
+#joystick { position: fixed; left: calc(18px + var(--sl)); bottom: calc(18px + var(--sb)); z-index: 40; width: 112px; height: 112px; border-radius: 50%;
+  background: rgba(10, 22, 34, 0.2); border: 1.5px solid rgba(190, 220, 240, 0.3); touch-action: none; }
+.joy-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%;
+  background: rgba(220, 240, 250, 0.3); border: 1.5px solid rgba(230, 245, 255, 0.5); transform: translate(-50%, -50%); pointer-events: none; }
+#btn-run { position: fixed; right: calc(18px + var(--sr)); bottom: calc(34px + var(--sb)); z-index: 40; width: 62px; height: 62px; border-radius: 50%;
+  background: rgba(10, 22, 34, 0.26); color: #eaf6ff; border: 1.5px solid rgba(190, 220, 240, 0.34); font-size: 26px; cursor: pointer; touch-action: none; padding: 0; }
+#btn-run.held { background: #2e7fb8; }
+#boat-pads { position: fixed; inset: auto 0 calc(18px + var(--sb)) 0; z-index: 40; display: flex; justify-content: space-between; padding: 0 calc(18px + var(--sr)) 0 calc(18px + var(--sl)); pointer-events: none; }
+#boat-pads .pad-left, #boat-pads .pad-right { display: flex; gap: 10px; pointer-events: auto; }
+#boat-pads button { width: 62px; height: 62px; border-radius: 50%; background: rgba(10, 22, 34, 0.26); color: #eaf6ff;
+  border: 1.5px solid rgba(190, 220, 240, 0.34); font-size: 22px; cursor: pointer; touch-action: none; padding: 0; user-select: none; -webkit-user-select: none; }
+#boat-pads button.held { background: #2e7fb8; }
+
+/* the island's chrome was laid out with content-box sizing: keep it so under the app's reset */
+#hud, #hud *, #menu-btn, #fps-counter, #fps-counter *, #joystick, #joystick *, #btn-run, #boat-pads, #boat-pads *, #hud-prompt, #hud-gauge, #loader, #loader * { box-sizing: content-box; }
+/* the overlay (map, travel, dive) sits over the island's HUD and under its loader */
+.isle-overlay { position: fixed; inset: 0; z-index: 56; pointer-events: none; }
+.isle-overlay .rail { top: calc(12px + var(--st)); right: calc(12px + var(--sr)); }
+.isle-toast { animation: isle-toast-in 0.28s ease both; }
+@keyframes isle-toast-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .isle-toast { animation: none; } #loader, #loader .bar i { transition: none; } }
+
+/* A narrow phone held upright: the mode buttons and the gauge go under the top row of round buttons
+   instead of between them, and the settings column follows. */
+@media (max-width: 480px) {
+  .hud-top { top: calc(62px + var(--st)); }
+  .hud-side { top: calc(114px + var(--st)); max-height: calc(100dvh - 250px - var(--st)); }
+  #hud-gauge { top: calc(62px + var(--st)); }
+  body.hud-open #hud-gauge { top: calc(110px + var(--st)); left: auto; right: calc(12px + var(--sr)); transform: none; }
+  body.hud-open .isle-toast { top: 158px; }
+  .isle-toast { top: 108px; }
+}
